@@ -5,8 +5,6 @@ import matplotlib.patches as patches
 import matplotlib.patheffects as pe
 import numpy as np
 import seaborn as sns
-
-
 def plot_trajectories(ax,
                       prediction_dict,
                       histories_dict,
@@ -17,47 +15,48 @@ def plot_trajectories(ax,
                       circle_edge_width=0.5,
                       node_circle_size=0.3,
                       batch_num=0,
-                      kde=False):
-
+                      kde=False,
+                      show_history=True,
+                      show_future_points=True,
+                      future_point_size=5,
+                      future_point_color='red',
+                      future_point_marker='o',
+                      show_predictions=False,
+                      history_linewidth=2.0,        # 新增：历史轨迹线宽
+                      ):
     cmap = ['k', 'b', 'y', 'g', 'r']
 
     for node in histories_dict:
         history = histories_dict[node]
         future = futures_dict[node]
-        predictions = prediction_dict[node]
 
         if np.isnan(history[-1]).any():
             continue
 
-        ax.plot(history[:, 0], history[:, 1], 'k--')
+        # 绘制历史轨迹（加粗，默认线宽 2.0）
+        if show_history:
+            ax.plot(history[:, 0], history[:, 1],
+                    'k--',
+                    linewidth=history_linewidth,   # 使用更粗的线宽
+                    alpha=line_alpha)
 
-        for sample_num in range(prediction_dict[node].shape[1]):
+        # 绘制真实未来轨迹的点（不连线）
+        if show_future_points:
+            ax.scatter(future[:, 0], future[:, 1],
+                       c=future_point_color,
+                       s=future_point_size,
+                       marker=future_point_marker,
+                       zorder=5,
+                       label='Ground Truth')       # 保留 label 但后续可移除图例
 
-            if kde and predictions.shape[1] >= 50:
-                line_alpha = 0.2
-                for t in range(predictions.shape[2]):
-                    sns.kdeplot(predictions[batch_num, :, t, 0], predictions[batch_num, :, t, 1],
-                                ax=ax, shade=True, shade_lowest=False,
-                                color=np.random.choice(cmap), alpha=0.8)
-
-            ax.plot(predictions[batch_num, sample_num, :, 0], predictions[batch_num, sample_num, :, 1],
-                    color=cmap[node.type.value],
-                    linewidth=line_width, alpha=line_alpha)
-
-            ax.plot(future[:, 0],
-                    future[:, 1],
-                    'w--',
-                    path_effects=[pe.Stroke(linewidth=edge_width, foreground='k'), pe.Normal()])
-
-            # Current Node Position
-            circle = plt.Circle((history[-1, 0],
-                                 history[-1, 1]),
-                                node_circle_size,
-                                facecolor='g',
-                                edgecolor='k',
-                                lw=circle_edge_width,
-                                zorder=3)
-            ax.add_artist(circle)
+        # 当前节点位置
+        circle = plt.Circle((history[-1, 0], history[-1, 1]),
+                            node_circle_size,
+                            facecolor='g',
+                            edgecolor='k',
+                            lw=circle_edge_width,
+                            zorder=3)
+        ax.add_artist(circle)
 
     ax.axis('equal')
 
@@ -69,15 +68,21 @@ def visualize_prediction(ax,
                          ph,
                          robot_node=None,
                          map=None,
+                         show_history=True,
+                         show_future_points=True,
+                         future_point_size=5,
+                         future_point_color='red',
+                         future_point_marker='o',
                          **kwargs):
+    """
+    可视化预测结果（仅显示真实轨迹点）
+    """
+    from utils import prediction_output_to_trajectories  # 假设此函数在 utils.py 中
 
-    prediction_dict, histories_dict, futures_dict = prediction_output_to_trajectories(prediction_output_dict,
-                                                                                      dt,
-                                                                                      max_hl,
-                                                                                      ph,
-                                                                                      map=map)
+    prediction_dict, histories_dict, futures_dict = prediction_output_to_trajectories(
+        prediction_output_dict, dt, max_hl, ph, map=map
+    )
 
-    assert(len(prediction_dict.keys()) <= 1)
     if len(prediction_dict.keys()) == 0:
         return
     ts_key = list(prediction_dict.keys())[0]
@@ -88,7 +93,17 @@ def visualize_prediction(ax,
 
     if map is not None:
         ax.imshow(map.as_image(), origin='lower', alpha=0.5)
-    plot_trajectories(ax, prediction_dict, histories_dict, futures_dict, *kwargs)
+
+    plot_trajectories(ax,
+                      prediction_dict,
+                      histories_dict,
+                      futures_dict,
+                      show_history=show_history,
+                      show_future_points=show_future_points,
+                      future_point_size=future_point_size,
+                      future_point_color=future_point_color,
+                      future_point_marker=future_point_marker,
+                      **kwargs)
 
 
 def visualize_distribution(ax,
